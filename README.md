@@ -7,7 +7,7 @@ Built using TypeScript, React Native, Expo, and SQLite. It allows users to set t
 <h3 align="center">Demo</h3>
 <div align = "center">
   <video 
-  src ="https://github.com/user-attachments/assets/8e4ff807-478f-4b4c-bdc8-9e87150b5f6b"
+  src ="https://github.com/user-attachments/assets/fd423a8c-541d-4ff3-afbd-12f0065a3eba"
   width= "360"
   controls>
   
