@@ -1,4 +1,5 @@
 import  {createContext, useContext, useState, useMemo, ReactNode,} from 'react';
+import { roundToTenth } from '@/utils/numbers';
 
 
 export type MacroValues = {
@@ -58,10 +59,10 @@ export function MacroProvider ({children}: {children: ReactNode}) {
     // Adds a meal to daily totals
     function addMeal(meal: MacroValues) {
         setCurrent(previous => ({
-            calories: previous.calories + meal.calories,
-            protein: previous.protein + meal.protein,
-            carbs: previous.carbs + meal.carbs,
-            fat: previous.fat + meal.fat,
+            calories: roundToTenth(previous.calories + meal.calories),
+            protein: roundToTenth(previous.protein + meal.protein),
+            carbs: roundToTenth(previous.carbs + meal.carbs),
+            fat: roundToTenth(previous.fat + meal.fat),
         }));
     }
 

@@ -73,6 +73,7 @@ export function CharacterProvider({children}: {children: ReactNode}) {
             updated.xp,
             updated.totalXPEarned,
             updated.streak,
+            updated.potentials,
         );
 
         setCharacter(updated);

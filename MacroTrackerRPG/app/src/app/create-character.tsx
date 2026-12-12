@@ -3,6 +3,8 @@ import {useState} from "react";
 import { useRouter } from "expo-router";
 import {useMacros} from "@/context/MacroContext";
 import { useCharacter } from "@/context/CharacterContext";
+import { validateMacros, validateName, NAME_MAX_LENGTH } from "@/database/validation";
+import { parseMacroInput } from "@/utils/numbers";
 import {SafeAreaView} from 'react-native-safe-area-context';
 
 export default function CreateCharacter() {
@@ -17,28 +19,46 @@ export default function CreateCharacter() {
     const [protein, setProtein] = useState("");
     const [carbs, setCarbs] = useState("");
     const [fat, setFat] = useState("");
+    const [error, setError] = useState("");
 
 
-    // Convert string inputs into numbers
+    // Convert string inputs into numbers rounded to one decimal place
     async function handleCreate() {
         const targets = {
-            calories: Number(calories),
-            protein: Number(protein),
-            carbs: Number(carbs),
-            fat: Number(fat),
+            calories: parseMacroInput(calories),
+            protein: parseMacroInput(protein),
+            carbs: parseMacroInput(carbs),
+            fat: parseMacroInput(fat),
         };
     
 
         // input validation
-        const validName = name.trim().length > 0;
-        const validTargets = Object.values(targets).every(
-            value => Number.isFinite(value) && value >0
-        );
+        // Errors are shown on screen so the user knows what to fix
+        const nameCheck = validateName(name);
+        if (!nameCheck.valid) {
+            setError(nameCheck.error);
+            return;
+        }
 
-        if (!validName || !validTargets) return;
+        const targetsCheck = validateMacros(targets);
+        if (!targetsCheck.valid) {
+            setError(targetsCheck.error);
+            return;
+        }
 
-        await createCharacter(name.trim(), targets);
-        router.replace("/")
+        const allAboveZero = Object.values(targets).every(value => value > 0);
+        if (!allAboveZero) {
+            setError("Each target must be more than 0.");
+            return;
+        }
+
+        try {
+            await createCharacter(name.trim(), targets);
+            setError("");
+            router.replace("/")
+        } catch {
+            setError("Couldn't save your character. Please try again.");
+        }
     }
 
     return (
@@ -50,34 +70,37 @@ export default function CreateCharacter() {
                 importantForAutofill="no"
                 style = {styles.input}
                 placeholder="Character Name"
+                maxLength={NAME_MAX_LENGTH}
                 value={name}
                 onChangeText={setName} />
             <TextInput
                 style = {styles.input}
                 placeholder="Target Calories"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 value={calories}
                 onChangeText={setCalories} />
             <TextInput
                 style = {styles.input}
                 placeholder="Target Protein (g)"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 value={protein}
                 onChangeText={setProtein} />
             <TextInput
                 style = {styles.input}
                 placeholder="Target Carbs (g)"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 value={carbs}
                 onChangeText={setCarbs} />
             <TextInput
                 style = {styles.input}
                 placeholder="Target Fat (g)"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 value={fat}
                 onChangeText={setFat} />
 
             <Button title= "Create Character" onPress= {handleCreate}/>
+
+            {error !== "" && <Text style = {styles.error}>{error}</Text>}
 
             
         </SafeAreaView>
@@ -98,6 +121,11 @@ const styles = StyleSheet.create ({
 
     },
 
+    error: {
+        color: "#e5484d",
+        textAlign: "center",
+        marginTop: 12,
+    },
     title: {
         textAlign: 'center',
         fontSize: 24,

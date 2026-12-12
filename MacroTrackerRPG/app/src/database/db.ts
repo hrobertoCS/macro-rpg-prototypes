@@ -1,6 +1,7 @@
 import { MacroTotals } from '@/nutrition/macroTypes';
 import * as SQLite from 'expo-sqlite';
-import { validateMacros } from './validation';
+import { validateMacros, validateName } from './validation';
+import { Potentials } from '@/progression/progressionTypes';
 
 
 // Database connection
@@ -20,10 +21,10 @@ export async function initDatabase(): Promise<SQLite.SQLiteDatabase> {
             xp INTEGER NOT NULL DEFAULT 0,
             total_xp_earned INTEGER NOT NULL DEFAULT 0,
             streak INTEGER NOT NULL DEFAULT 0,
-            target_calories INTEGER NOT NULL DEFAULT 0,
-            target_protein INTEGER NOT NULL DEFAULT 0,
-            target_carbs INTEGER NOT NULL DEFAULT 0,
-            target_fat INTEGER NOT NULL DEFAULT 0,
+            target_calories REAL NOT NULL DEFAULT 0,
+            target_protein REAL NOT NULL DEFAULT 0,
+            target_carbs REAL NOT NULL DEFAULT 0,
+            target_fat REAL NOT NULL DEFAULT 0,
             strength_potential INTEGER NOT NULL DEFAULT 0,
             endurance_potential INTEGER NOT NULL DEFAULT 0,
             recovery_potential INTEGER NOT NULL DEFAULT 0
@@ -33,10 +34,10 @@ export async function initDatabase(): Promise<SQLite.SQLiteDatabase> {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             character_id INTEGER NOT NULL,
             date TEXT NOT NULL,
-            calories INTEGER NOT NULL,
-            protein INTEGER NOT NULL,
-            carbs INTEGER NOT NULL,
-            fat INTEGER NOT NULL,
+            calories REAL NOT NULL,
+            protein REAL NOT NULL,
+            carbs REAL NOT NULL,
+            fat REAL NOT NULL,
             xp_earned INTEGER NOT NULL DEFAULT 0,
             is_finished INTEGER NOT NULL DEFAULT 0,
             FOREIGN KEY (character_id) REFERENCES character(id),
@@ -190,6 +191,12 @@ export async function saveDailyLog(
 
     // Inserts a new character and returns the id assigned
     export async function saveCharacter(name: string, targets: MacroTotals): Promise<number> {
+        const nameValidation = validateName(name);
+
+        if (!nameValidation.valid) {
+            throw new Error(`Invalid name: ${nameValidation.error}`);
+        }
+
         const validation = validateMacros(targets);
 
         if (!validation.valid) {
@@ -200,7 +207,7 @@ export async function saveDailyLog(
 
         const result = await db.runAsync(
             `INSERT INTO character (name, target_calories, target_protein, target_carbs, target_fat) VALUES (?, ?, ?, ?, ?)`,
-            name, targets.calories, targets.protein, targets.carbs, targets.fat
+            name.trim(), targets.calories, targets.protein, targets.carbs, targets.fat
         );
 
         return result.lastInsertRowId;
@@ -218,19 +225,24 @@ export async function saveDailyLog(
     }
 
     // Adds the character progression back to database after day's XP has been applied
+    // Potentials are saved too so they aren't lost when the app restarts
     export async function updateCharacter(
         id: number,
         level: number,
         xp: number,
         totalXPEarned: number,
         streak: number,
+        potentials: Potentials,
     ): Promise<void> {
         const db = await initDatabase();
 
         await db.runAsync(
             `UPDATE character
-            SET level = ?, xp = ?, total_xp_earned = ?, streak = ?
+            SET level = ?, xp = ?, total_xp_earned = ?, streak = ?,
+                strength_potential = ?, endurance_potential = ?, recovery_potential = ?
             WHERE id = ?`,
-            level, xp, totalXPEarned, streak, id,
+            level, xp, totalXPEarned, streak,
+            potentials.strengthPotential, potentials.endurancePotential, potentials.recoveryPotential,
+            id,
         );
     }

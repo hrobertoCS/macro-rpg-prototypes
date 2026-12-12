@@ -19,7 +19,7 @@ export default function CharacterScreen() {
   const skillNodes = [
     { id: '1', name: 'Strength', x: 250, y: 50 },
     { id: '2', name: 'Speed', x: 250, y: 450 },
-    { id: '3', name: 'defense', x: 450, y: 250 },
+    { id: '3', name: 'Defense', x: 450, y: 250 },
     { id: 'center', name: '', x: 250, y: 250 },
   ];
 

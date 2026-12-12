@@ -5,6 +5,8 @@ import { useMacros } from "@/context/MacroContext";
 import { useCharacter } from "@/context/CharacterContext";
 import { getDate } from "@/utils/date";
 import { saveOpenLog } from "@/database/db";
+import { validateMacros } from "@/database/validation";
+import { parseMacroInput, roundToTenth } from "@/utils/numbers";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function LogMeal() {
@@ -17,41 +19,59 @@ export default function LogMeal() {
     const [protein, setProtein] = useState("");
     const [carbs, setCarbs] = useState("");
     const [fat, setFat] = useState("");
+    const [error, setError] = useState("");
 
 
     // Adds meal 
     // Values are validated before being added to days total
     async function handleAdd() {
         const meal = {
-            calories: Number(calories),
-            protein: Number(protein),
-            carbs: Number(carbs),
-            fat: Number(fat),
+            calories: parseMacroInput(calories),
+            protein: parseMacroInput(protein),
+            carbs: parseMacroInput(carbs),
+            fat: parseMacroInput(fat),
         };
 
-        const validMeal = Object.values(meal).every(
-            value => Number.isFinite(value) && value >=0
-        );
-
-        if (!validMeal) return;
+        // Errors are shown on screen so the user knows what to fix
+        const mealCheck = validateMacros(meal);
+        if (!mealCheck.valid) {
+            setError(mealCheck.error);
+            return;
+        }
 
         const newTotals = {
-            calories: meal.calories + current.calories,
-            protein: meal.protein + current.protein,
-            carbs: meal.carbs + current.carbs,
-            fat: meal.fat + current.fat,
+            calories: roundToTenth(meal.calories + current.calories),
+            protein: roundToTenth(meal.protein + current.protein),
+            carbs: roundToTenth(meal.carbs + current.carbs),
+            fat: roundToTenth(meal.fat + current.fat),
         };
+
+        // Checks the day's total after adding this meal
+        const totalsCheck = validateMacros(newTotals);
+        if (!totalsCheck.valid) {
+            setError(totalsCheck.error);
+            return;
+        }
 
 
          // saveOpenLog cannnot contain null for characterId
-        if (characterId === null) return;
+        if (characterId === null) {
+            setError("Create a character before logging meals.");
+            return;
+        }
 
         const date = getDate();
 
-        // Persists current meals logged
-        await saveOpenLog(characterId, date, newTotals);
+        try {
+            // Persists current meals logged
+            await saveOpenLog(characterId, date, newTotals);
+        } catch {
+            setError("Couldn't save this meal. Please try again.");
+            return;
+        }
 
         // Update UI
+        setError("");
         addMeal(meal);
 
         router.back()
@@ -64,29 +84,31 @@ export default function LogMeal() {
             <TextInput
                 style = {styles.input}
                 placeholder="Calories"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 value={calories}
                 onChangeText={setCalories}/>
             <TextInput
                 style = {styles.input}
                 placeholder="Protein (g)"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 value={protein}
                 onChangeText={setProtein}/>
             <TextInput
                 style = {styles.input}
                 placeholder="Carbs (g)"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 value={carbs}
                 onChangeText={setCarbs}/>
             <TextInput
                 style = {styles.input}
                 placeholder="Fat (g)"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 value={fat}
                 onChangeText={setFat}/>
 
             <Button title= "Add Meal" onPress={handleAdd}/>
+
+            {error !== "" && <Text style = {styles.error}>{error}</Text>}
         </SafeAreaView>
     );
 
@@ -103,6 +125,11 @@ const styles = StyleSheet.create({
         borderRadius: 6,
         padding: 10,
         marginBottom: 12,
+    },
+    error: {
+        color: "#e5484d",
+        textAlign: "center",
+        marginTop: 12,
     },
     title: {
         textAlign: 'center',
